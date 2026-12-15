@@ -649,10 +649,19 @@ function installable() {
   try {
     const cv = document.createElement('canvas'); cv.width = cv.height = 512;
     const c = cv.getContext('2d');
+    // full-bleed square (the OS applies its own mask); content stays inside the central safe area
     c.fillStyle = '#0f1419'; c.fillRect(0, 0, 512, 512);
-    c.fillStyle = '#1f6f4a'; c.beginPath(); c.arc(256, 256, 210, 0, 7); c.fill();
-    c.fillStyle = '#e8fff3'; c.font = 'bold 150px ui-monospace,Menlo,Consolas,monospace';
-    c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('RPN', 256, 268);
+    const rr = (x, y, w, h, r) => { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); };
+    const rows = [['#3', '7', 'rgba(255,255,255,.07)', '#7d8b99'], ['#2', '3', 'rgba(255,255,255,.12)', '#a9b6c3'], ['#1', '10', '#39d98a', '#06210f']];
+    const mono = 'ui-monospace,"SF Mono",Menlo,Consolas,"DejaVu Sans Mono",monospace';
+    rows.forEach(([lab, val, bg, fg], i) => {
+      const x = 64, y = 84 + i * 120, w = 384, h = 104;
+      c.fillStyle = bg; rr(x, y, w, h, 26); c.fill();
+      c.fillStyle = i === 2 ? 'rgba(6,33,15,.6)' : '#566472'; c.font = 'bold 34px ' + mono;
+      c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText(lab, x + 26, y + h / 2 + 2);
+      c.fillStyle = fg; c.font = 'bold 80px ' + mono;
+      c.textAlign = 'right'; c.fillText(val, x + w - 28, y + h / 2 + 5);
+    });
     const url = cv.toDataURL('image/png');
     $('touchicon').href = url; $('favicon').href = url;
     if (/^https?:$/.test(location.protocol)) {
