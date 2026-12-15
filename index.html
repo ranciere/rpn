@@ -58,8 +58,11 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:
 .tab.sel{background:var(--op);color:var(--fg)}
 #panel{display:grid;grid-template-columns:repeat(5,1fr);gap:.25rem;margin-bottom:.25rem}
 #panel:empty{display:none}
+#srow{display:grid;grid-template-columns:repeat(6,1fr);gap:.25rem;margin-bottom:.35rem}
 #hexrow{display:none;grid-template-columns:repeat(6,1fr);gap:.25rem;margin-bottom:.25rem}
-#main{display:grid;grid-template-columns:repeat(6,1fr);gap:.25rem}
+#main{display:grid;grid-template-columns:repeat(12,1fr);gap:.3rem}
+#main .k{grid-column:span 3;min-height:clamp(54px,8.6vh,68px);font-size:1.9rem}
+#main .k.bs{grid-column:span 4;font-size:1.5rem}
 .k{border:0;border-radius:8px;background:var(--btn);color:var(--fg);font:inherit;font-size:1.1rem;
   min-height:clamp(38px,5.6vh,54px);padding:0 .1rem;cursor:pointer;touch-action:manipulation;
   -webkit-tap-highlight-color:transparent}
@@ -67,7 +70,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:
 .k.op{background:var(--op)}
 .k.fn{font-size:.9rem;min-height:clamp(34px,4.8vh,44px)}
 .k.on{outline:2px solid var(--acc);outline-offset:-2px}
-.k.enter{background:var(--enter);grid-column:1/-1;font-weight:bold;letter-spacing:.1em}
+#main .k.enter{background:var(--enter);grid-column:span 8;font-weight:bold;letter-spacing:.1em;font-size:1.4rem}
 .k:disabled{opacity:.28;pointer-events:none}
 #help{position:fixed;inset:0;background:rgba(0,0,0,.82);overflow:auto;padding:1rem;z-index:5;display:none}
 #help.open{display:block}
@@ -90,7 +93,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:
   <div id="stack"><div id="stackin"></div></div>
   <div id="bases"></div>
   <div id="entryw"><div id="entry"></div><div id="hint" style="padding:0 .6rem .2rem"></div></div>
-  <div id="pad"><div id="tabs"></div><div id="panel"></div><div id="hexrow"></div><div id="main"></div></div>
+  <div id="pad"><div id="tabs"></div><div id="panel"></div><div id="srow"></div><div id="hexrow"></div><div id="main"></div></div>
 </div>
 <div id="help"><div id="helpbox"></div></div>
 
@@ -145,7 +148,7 @@ for (const a of DEFS) for (const b of DEFS)
 
 /* ----------------------------------------------------------------- state */
 const S = {stack:[], base:10, angle:'deg', W:0, signed:true, mod:null, digits:12};
-let buf = '', pend = '', hist = [], redo = [], dirty = false, tab = 'TRIG', padOverride = null, helpOpen = false, msgTimer = 0;
+let buf = '', pend = '', hist = [], redo = [], dirty = false, tab = 'MATH', padOverride = null, helpOpen = false, msgTimer = 0;
 const KEY = 'rpn.v1';
 const isI = v => typeof v === 'bigint';
 const snap = () => ({stack:S.stack.slice(), base:S.base, angle:S.angle, W:S.W, signed:S.signed, mod:S.mod, digits:S.digits});
@@ -519,12 +522,11 @@ function mk(label, cls, fn, parent) {
   parent.appendChild(b); return b;
 }
 const TABS = {
+  MATH:[['√','q'],['x²','w'],['^','^'],['%','%'],['EEX','e','k'],['1/x','r'],['ln','l'],['log','g'],['eˣ','e'],['n!','!'],['abs','ma'],['floor','mf'],['ceil','mc'],['round','mr']],
   TRIG:[['sin','s'],['cos','c'],['tan','t'],['π','kp'],['e','ke'],['asin','as'],['acos','ac'],['atan','at'],['sinh','hs'],['cosh','hc'],['tanh','ht'],['asinh','ahs'],['acosh','ahc'],['atanh','aht']],
-  LOG:[['√','q'],['x²','w'],['1/x','r'],['ln','l'],['log','g'],['eˣ','e'],['n!','!'],['abs','ma'],['floor','mf'],['ceil','mc'],['round','mr']],
   BASE:[['DEC','bd'],['HEX','bx'],['OCT','bo'],['BIN','bb'],['word','jw'],['sign','js']],
   BIT:[['AND','&'],['OR','|'],['XOR','ox'],['NOT','on'],['SHL','ol'],['SHR','or'],['ROL','ou'],['ROR','od'],['POP','oc']],
   MOD:[['mod','mm'],['inv','mi'],['pow','mp'],['gcd','mg'],['lcm','ml'],['modulus','jm']],
-  STACK:[['R↓','zr'],['R↑','zu'],['pick','zp'],['clear','zc'],['drop','d'],['swap','x']],
   MODE:[['DEG','jd'],['RAD','jr'],['dig−','j-'],['dig+','j+']],
 };
 function buildPad() {
@@ -540,10 +542,11 @@ function buildPad() {
   const pdyn = [];
   function buildPanel() {
     panel.innerHTML = ''; pdyn.length = 0;
-    for (const [l, c] of (TABS[tab] || [])) {
-      const b = mk(l, 'fn', () => runUI(c), panel);
+    for (const [l, c, kind] of (TABS[tab] || [])) {
+      const b = mk(l, 'fn', () => (kind === 'k' ? press(c) : runUI(c)), panel);
       pdyn.push(() => {
         let on = false, lab = l;
+        if (kind === 'k') b.disabled = !(buf !== '' && buf !== '-' && S.base === 10 && !buf.includes('e'));
         switch (c) {
           case 'bd': on = S.base === 10; break; case 'bx': on = S.base === 16; break;
           case 'bo': on = S.base === 8; break;  case 'bb': on = S.base === 2; break;
@@ -563,25 +566,27 @@ function buildPad() {
   const hexrow = $('hexrow');
   for (const d of 'ABCDEF') mk(d, '', () => press(d), hexrow);
   dyn.push(() => { hexrow.style.display = S.base === 16 ? 'grid' : 'none'; });
-  // main block
+  // stack row (just above the digits)
+  const srow = $('srow');
+  for (const [l, c] of [['swap','x'],['drop','d'],['R↓','zr'],['R↑','zu'],['undo','u'],['clear','zc']]) mk(l, 'fn op', () => runUI(c), srow);
+  // main block: digits and basic operators
   const main = $('main');
   const spec = [
-    ['7','7'],['8','8'],['9','9'],['÷','/','op'],['⌫','Backspace','op'],['undo','u','op fn'],
-    ['4','4'],['5','5'],['6','6'],['×','*','op'],['^','^','op'],['swap','x','op fn'],
-    ['1','1'],['2','2'],['3','3'],['−','-','op'],['%','%','op'],['drop','d','op fn'],
-    ['0','0'],['.','.'],['±','n','op'],['+','+','op'],['EEX','e','fn'],['R↓','zr','op fn'],
+    ['7','7'],['8','8'],['9','9'],['÷','/','op'],
+    ['4','4'],['5','5'],['6','6'],['×','*','op'],
+    ['1','1'],['2','2'],['3','3'],['−','-','op'],
+    ['0','0'],['.','.'],['±','n','op'],['+','+','op'],
   ];
   for (const [l, k, cls] of spec) {
-    const isCode = k === 'zr' || k === 'u' || k === 'x' || k === 'd';
-    const b = mk(l, cls || '', () => (isCode ? runUI(k) : press(k)), main);
+    const b = mk(l, cls || '', () => press(k), main);
     dyn.push(() => {
       let dis = false;
       if (/^[0-9]$/.test(k)) dis = parseInt(k, 16) >= S.base;
       if (k === '.') dis = S.base !== 10 || buf.includes('.') || buf.includes('e');
-      if (k === 'e') dis = !(buf !== '' && buf !== '-' && S.base === 10 && !buf.includes('e'));
       b.disabled = dis;
     });
   }
+  mk('⌫', 'op bs', () => press('Backspace'), main);
   mk('ENTER', 'enter', () => press('Enter'), main);
 }
 
@@ -617,7 +622,7 @@ function save() {
 function load() {
   try {
     const o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (!o || o.v !== 1) return;
-    restore(deSnap(o.cur)); hist = o.hist.map(deSnap); tab = o.tab; padOverride = o.padOverride;
+    restore(deSnap(o.cur)); hist = o.hist.map(deSnap); tab = (o.tab in TABS || o.tab === '') ? o.tab : 'MATH'; padOverride = o.padOverride;
   } catch (e) { console.warn('could not restore state', e); }
 }
 

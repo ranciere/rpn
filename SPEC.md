@@ -187,7 +187,7 @@ Digits, `.`, `+ - * / ^ % ! & |` as printed. Uppercase `A–F` are hex digits in
    0  .  ±  +  undo
    [  ENTER (wide) ] swap  drop
 ```
-- **Groups.** Less frequent functions live in tabs: `TRIG` (sin/cos/tan, inverse, hyperbolic, π), `LOG` (ln, log, eˣ, √, x², 1/x, abs, floor, ceil, round, !), `BASE` (DEC/HEX/OCT/BIN, word size, signed), `BIT` (and, or, xor, not, shifts, rotates, popcount), `MOD` (mod, inverse, power-mod, gcd, lcm, set modulus), `STACK` (roll, pick, clear), `MODE` (deg/rad, digits). The tab strip scrolls sideways if the screen is narrow.
+- **Groups.** Less frequent functions live in tabs: `MATH` (√, x², ^, %, EEX, 1/x, ln, log, eˣ, n!, abs, floor, ceil, round), `TRIG` (sin/cos/tan, inverse, hyperbolic, π), `BASE` (DEC/HEX/OCT/BIN, word size, signed), `BIT` (and, or, xor, not, shifts, rotates, popcount), `MOD` (mod, inverse, power-mod, gcd, lcm, set modulus), `STACK` (roll, pick, clear), `MODE` (deg/rad, digits). The tab strip scrolls sideways if the screen is narrow.
 - The panel of the selected tab stays open until you tap another tab or tap the same tab again to collapse it, so repeated use (e.g. several bit operations) needs no extra taps. The digit block and Enter are never covered by a panel.
 - A tap on a panel key executes at once, exactly like a typed code. This is the touch equivalent of the prefix codes, and it needs no Enter.
 - The `A–F` row appears only in HEX base. In BIN and OCT, digits that are not valid in the base are greyed out and ignored. `.` and exponent are greyed out outside DEC.
