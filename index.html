@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>RPN Calculator</title>
+<meta name="theme-color" content="#0f1419">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="RPN">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" id="favicon" href="data:,">
+<link rel="apple-touch-icon" id="touchicon" href="data:,">
+<style>
+:root{
+  --bg:#0f1419;--fg:#d7e0e8;--dim:#6b7a88;--acc:#39d98a;--err:#ff7b7b;
+  --btn:#1b232c;--btn2:#26313d;--op:#2b4058;--line:#232d38;--enter:#1f6f4a;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,"DejaVu Sans Mono","Liberation Mono","Courier New",monospace;
+}
+@media (prefers-color-scheme:light){
+  :root{--bg:#f4f6f8;--fg:#18222c;--dim:#6b7a88;--acc:#0b8a50;--err:#c62828;
+    --btn:#e3e8ed;--btn2:#d2dae2;--op:#bcd0e6;--line:#d5dce3;--enter:#9bd9b8}
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:var(--mono);
+  overscroll-behavior:none;-webkit-text-size-adjust:100%}
+#app{height:100vh;height:100dvh;display:grid;grid-template-rows:auto 1fr auto auto auto;
+  grid-template-columns:minmax(0,1fr);max-width:900px;margin:0 auto;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#status{display:flex;gap:.6rem;align-items:center;padding:.35rem .6rem;border-bottom:1px solid var(--line);font-size:.8rem;color:var(--dim);white-space:nowrap}
+#stl{flex:0 0 auto}
+#msg{flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;color:var(--acc);text-align:right}
+#msg.err{color:var(--err)}
+.ib{background:none;border:1px solid var(--line);color:var(--dim);font:inherit;border-radius:6px;padding:.1rem .5rem;cursor:pointer}
+#stack{overflow-y:auto;display:flex;flex-direction:column;padding:.3rem .6rem}
+#stackin{margin-top:auto}
+.row{display:flex;justify-content:space-between;gap:1rem;font-size:1.25rem;line-height:1.55;cursor:pointer;border-radius:4px}
+.row:active{background:var(--btn)}
+.lab{color:var(--dim);flex:0 0 auto}
+.val{text-align:right;overflow-wrap:anywhere;min-width:0}
+.val small{color:var(--dim);font-size:.75em}
+.row:last-child .val{color:var(--acc)}
+.empty{color:var(--dim);text-align:center;padding:1rem}
+.more{color:var(--dim);text-align:center;font-size:.8rem}
+#bases{padding:.15rem .6rem;font-size:.72rem;color:var(--dim);min-height:1.4em;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;border-top:1px solid var(--line)}
+#bases b{color:var(--fg);font-weight:normal}
+#entry{padding:.4rem .6rem;font-size:1.3rem;border-top:1px solid var(--line);min-height:2.6em}
+#entry .pr{color:var(--dim)}
+.caret{color:var(--acc);animation:bl 1s steps(1) infinite}
+@keyframes bl{50%{opacity:0}}
+.pend{color:#e6b450}
+#hint{font-size:.75rem;color:#e6b450;min-height:1.1em;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#pad{padding:.3rem .4rem .4rem;user-select:none;-webkit-user-select:none;touch-action:manipulation;border-top:1px solid var(--line)}
+#app.nopad #pad{display:none}
+#tabs{display:flex;gap:.25rem;overflow-x:auto;margin-bottom:.25rem;scrollbar-width:none}
+#tabs::-webkit-scrollbar{display:none}
+.tab{flex:1 0 auto;border:0;border-radius:6px;background:var(--btn);color:var(--dim);font:inherit;font-size:.75rem;padding:.35rem .6rem;cursor:pointer}
+.tab.sel{background:var(--op);color:var(--fg)}
+#panel{display:grid;grid-template-columns:repeat(5,1fr);gap:.25rem;margin-bottom:.25rem}
+#panel:empty{display:none}
+#hexrow{display:none;grid-template-columns:repeat(6,1fr);gap:.25rem;margin-bottom:.25rem}
+#main{display:grid;grid-template-columns:repeat(6,1fr);gap:.25rem}
+.k{border:0;border-radius:8px;background:var(--btn);color:var(--fg);font:inherit;font-size:1.1rem;
+  min-height:clamp(38px,5.6vh,54px);padding:0 .1rem;cursor:pointer;touch-action:manipulation;
+  -webkit-tap-highlight-color:transparent}
+.k:active{background:var(--btn2);transform:scale(.97)}
+.k.op{background:var(--op)}
+.k.fn{font-size:.9rem;min-height:clamp(34px,4.8vh,44px)}
+.k.on{outline:2px solid var(--acc);outline-offset:-2px}
+.k.enter{background:var(--enter);grid-column:1/-1;font-weight:bold;letter-spacing:.1em}
+.k:disabled{opacity:.28;pointer-events:none}
+#help{position:fixed;inset:0;background:rgba(0,0,0,.82);overflow:auto;padding:1rem;z-index:5;display:none}
+#help.open{display:block}
+#helpbox{max-width:760px;margin:0 auto;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:1rem 1.2rem;font-size:.85rem;line-height:1.5}
+#helpbox h2{margin:.2rem 0 .6rem;font-size:1.1rem;color:var(--acc)}
+#helpbox h3{margin:1rem 0 .3rem;font-size:.85rem;color:var(--dim);text-transform:uppercase;letter-spacing:.08em}
+#helpbox .g{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:.1rem .8rem}
+#helpbox code{color:#e6b450}
+@media (orientation:landscape) and (max-height:520px){
+  #app{max-width:none;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto 1fr auto auto;
+    grid-template-areas:"st st" "sk pd" "bs pd" "en pd"}
+  #status{grid-area:st}#stack{grid-area:sk}#bases{grid-area:bs}#entryw{grid-area:en}#pad{grid-area:pd;overflow-y:auto;border-top:0;border-left:1px solid var(--line)}
+  #app.nopad{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="status"><span id="stl"></span><span id="msg"></span><button class="ib" id="kbtn" title="show/hide keypad">⌨</button><button class="ib" id="hbtn" title="help (?)">?</button></div>
+  <div id="stack"><div id="stackin"></div></div>
+  <div id="bases"></div>
+  <div id="entryw"><div id="entry"></div><div id="hint" style="padding:0 .6rem .2rem"></div></div>
+  <div id="pad"><div id="tabs"></div><div id="panel"></div><div id="hexrow"></div><div id="main"></div></div>
+</div>
+<div id="help"><div id="helpbox"></div></div>
+
+<script>
+(()=>{
+'use strict';
+
+/* ---------------------------------------------------------------- errors */
+class CalcError extends Error {}
+const err = m => new CalcError(m);
+
+/* ------------------------------------------------------------ code table */
+// [code, op id, name, group]. The set MUST be prefix-free (checked below).
+const DEFS = [
+ ['+','add','add','Arithmetic'],['-','sub','subtract','Arithmetic'],['*','mul','multiply','Arithmetic'],
+ ['/','div','divide','Arithmetic'],['^','pow','power (#2 ^ #1)','Arithmetic'],
+ ['%','pct','percent (#2·#1/100, keeps #2)','Arithmetic'],['!','fact','factorial','Arithmetic'],
+ ['n','neg','negate','Arithmetic'],['q','sqrt','square root','Arithmetic'],['w','sq','square','Arithmetic'],
+ ['r','recip','1/x','Arithmetic'],['l','ln','natural log','Arithmetic'],['g','log','log base 10','Arithmetic'],
+ ['e','exp','e^x','Arithmetic'],
+ ['s','sin','sin','Trigonometry'],['c','cos','cos','Trigonometry'],['t','tan','tan','Trigonometry'],
+ ['as','asin','asin','Trigonometry'],['ac','acos','acos','Trigonometry'],['at','atan','atan','Trigonometry'],
+ ['hs','sinh','sinh','Trigonometry'],['hc','cosh','cosh','Trigonometry'],['ht','tanh','tanh','Trigonometry'],
+ ['ahs','asinh','asinh','Trigonometry'],['ahc','acosh','acosh','Trigonometry'],['aht','atanh','atanh','Trigonometry'],
+ ['kp','pi','π','Constants'],['ke','econst','e','Constants'],
+ ['x','swap','swap #1 #2','Stack'],['d','drop','drop #1','Stack'],['u','undo','undo','Stack'],
+ ['zr','rolld','roll down','Stack'],['zu','rollu','roll up','Stack'],['zc','clear','clear all','Stack'],
+ ['zp','pick','pick #n','Stack'],
+ ['ma','abs','abs','Math / modular'],['mf','floor','floor','Math / modular'],['mc','ceil','ceil','Math / modular'],
+ ['mr','round','round','Math / modular'],['mm','mod','mod (#2 mod #1)','Math / modular'],
+ ['mi','minv','modular inverse (#2⁻¹ mod #1)','Math / modular'],
+ ['mp','mpow','power-mod (#3^#2 mod #1)','Math / modular'],['mg','gcd','gcd','Math / modular'],
+ ['ml','lcm','lcm','Math / modular'],
+ ['bd','dec','decimal','Base'],['bx','hex','hexadecimal','Base'],['bo','oct','octal','Base'],['bb','bin','binary','Base'],
+ ['&','and','AND','Bit operations'],['|','or','OR','Bit operations'],['ox','xor','XOR','Bit operations'],
+ ['on','not','NOT','Bit operations'],['ol','shl','shift left','Bit operations'],['or','shr','shift right','Bit operations'],
+ ['ou','rol','rotate left','Bit operations'],['od','ror','rotate right','Bit operations'],
+ ['oc','pop','count one-bits','Bit operations'],
+ ['jd','deg','degrees','Modes'],['jr','rad','radians','Modes'],['jw','word','word size ∞/8/16/32/64','Modes'],
+ ['js','sign','signed / unsigned','Modes'],['jm','modmode','modular mode on/off (#1 = modulus)','Modes'],
+ ['j+','digp','more digits','Modes'],['j-','digm','fewer digits','Modes'],
+];
+const CODE2ID = {};
+for (const d of DEFS) CODE2ID[d[0]] = d[1];
+const hasPrefix = c => DEFS.some(d => d[0].length > c.length && d[0].startsWith(c));
+// start-up check: no code may be a prefix of another
+for (const a of DEFS) for (const b of DEFS)
+  if (a !== b && b[0].startsWith(a[0])) {
+    document.body.innerHTML = '<pre style="padding:1rem;color:#f66">Code table error: "'+a[0]+'" is a prefix of "'+b[0]+'".</pre>';
+    throw new Error('code table not prefix-free');
+  }
+
+/* ----------------------------------------------------------------- state */
+const S = {stack:[], base:10, angle:'deg', W:0, signed:true, mod:null, digits:12};
+let buf = '', pend = '', hist = [], redo = [], dirty = false, tab = 'TRIG', padOverride = null, helpOpen = false, msgTimer = 0;
+const KEY = 'rpn.v1';
+const isI = v => typeof v === 'bigint';
+const snap = () => ({stack:S.stack.slice(), base:S.base, angle:S.angle, W:S.W, signed:S.signed, mod:S.mod, digits:S.digits});
+const restore = s => { S.stack = s.stack.slice(); S.base=s.base; S.angle=s.angle; S.W=s.W; S.signed=s.signed; S.mod=s.mod; S.digits=s.digits; };
+const mut = () => { dirty = true; };
+
+/* --------------------------------------------------------- number helpers */
+const fin = x => { if (!Number.isFinite(x)) throw err('domain error'); return x; };
+const R = v => { const r = Number(v); if (!Number.isFinite(r)) throw err('overflow'); return r; };
+const I = v => {
+  if (isI(v)) return v;
+  if (Number.isInteger(v) && Math.abs(v) <= 9007199254740992) return BigInt(v);
+  throw err('needs integers');
+};
+const posmod = (a, m) => { const r = a % m; return r < 0n ? r + m : r; };
+function wrap(v) {
+  const W = BigInt(S.W); let m = v & ((1n << W) - 1n);
+  if (S.signed && m >= (1n << (W - 1n))) m -= (1n << W);
+  return m;
+}
+function norm(v) { if (S.mod !== null) return posmod(v, S.mod); if (S.W) return wrap(v); return v; }
+function egcd(a, b) {
+  let r0 = a, r1 = b, s0 = 1n, s1 = 0n;
+  while (r1 !== 0n) { const q = r0 / r1; [r0, r1] = [r1, r0 - q * r1]; [s0, s1] = [s1, s0 - q * s1]; }
+  return [r0, s0];
+}
+function modinv(a, m) {
+  if (m <= 0n) throw err('modulus must be positive');
+  a = posmod(a, m); const [g, s] = egcd(a, m);
+  if (g !== 1n) throw err('not invertible');
+  return posmod(s, m);
+}
+function powmod(b, e, m) {
+  if (m <= 0n) throw err('modulus must be positive');
+  if (e < 0n) { b = modinv(b, m); e = -e; }
+  let r = 1n % m; b = posmod(b, m);
+  while (e > 0n) { if (e & 1n) r = r * b % m; b = b * b % m; e >>= 1n; }
+  return r;
+}
+const gcdb = (a, b) => { a = a < 0n ? -a : a; b = b < 0n ? -b : b; while (b) [a, b] = [b, a % b]; return a; };
+const toRad = x => S.angle === 'deg' ? x * Math.PI / 180 : x;
+const fromRad = r => S.angle === 'deg' ? r * 180 / Math.PI : r;
+const trig = f => ([x]) => { const r = toRad(R(x)); let v = f(r); if (S.angle === 'deg' && Math.abs(v) < 1e-15) v = 0; return [fin(v)]; };
+const real1 = f => ([x]) => [fin(f(R(x)))];
+const rnd = f => ([x]) => isI(x) ? [x] : [norm(BigInt(f(fin(x))))];
+const need = n => { if (S.stack.length < n) throw err('need ' + n + (n === 1 ? ' item' : ' items')); };
+const rot = (x, y, left) => {
+  if (!S.W) throw err('rotate needs a finite word size');
+  const W = BigInt(S.W), m = (1n << W) - 1n, u = I(x) & m;
+  let k = posmod(I(y), W); if (!left) k = posmod(W - k, W);
+  return norm(((u << k) | (u >> (W - k))) & m);
+};
+
+/* ------------------------------------------------------------------- ops */
+const OPS = {
+  add:{n:2,f:([x,y])=>isI(x)&&isI(y)?[norm(x+y)]:[fin(R(x)+R(y))]},
+  sub:{n:2,f:([x,y])=>isI(x)&&isI(y)?[norm(x-y)]:[fin(R(x)-R(y))]},
+  mul:{n:2,f:([x,y])=>isI(x)&&isI(y)?[norm(x*y)]:[fin(R(x)*R(y))]},
+  div:{n:2,f:([x,y])=>{
+    if (isI(x) && isI(y)) {
+      if (y === 0n) throw err('division by zero');
+      if (S.mod !== null) return [norm(x * modinv(y, S.mod))];
+      if (x % y === 0n) return [norm(x / y)];
+      return [R(x) / R(y)];
+    }
+    const d = R(y); if (d === 0) throw err('division by zero');
+    return [fin(R(x) / d)];
+  }},
+  pow:{n:2,f:([x,y])=>{
+    if (isI(x) && isI(y)) {
+      if (S.mod !== null) return [powmod(x, y, S.mod)];
+      if (y >= 0n) {
+        if (S.W) return [wrap(powmod(x, y, 1n << BigInt(S.W)))];
+        if (x.toString(2).length * Number(y) > 3e6) throw err('result too large');
+        return [x ** y];
+      }
+    }
+    return [fin(Math.pow(R(x), R(y)))];
+  }},
+  pct:{n:2,f:([x,y])=>{
+    if (isI(x) && isI(y)) { const p = x * y; return [x, p % 100n === 0n ? norm(p / 100n) : R(p) / 100]; }
+    return [x, fin(R(x) * R(y) / 100)];
+  }},
+  fact:{n:1,f:([x])=>{
+    const n = I(x); if (n < 0n || n > 5000n) throw err('factorial needs 0…5000');
+    let r = 1n; for (let i = 2n; i <= n; i++) r *= i; return [norm(r)];
+  }},
+  neg:{n:1,f:([x])=>[isI(x)?norm(-x):-x]},
+  sqrt:{n:1,f:([x])=>{ const v = R(x); if (v < 0) throw err('sqrt of negative'); return [Math.sqrt(v)]; }},
+  sq:{n:1,f:([x])=>isI(x)?[norm(x*x)]:[fin(x*x)]},
+  recip:{n:1,f:([x])=>{
+    if (isI(x)) {
+      if (x === 0n) throw err('division by zero');
+      if (S.mod !== null) return [modinv(x, S.mod)];
+      if (x === 1n || x === -1n) return [x];
+      return [1 / R(x)];
+    }
+    if (x === 0) throw err('division by zero'); return [fin(1 / x)];
+  }},
+  ln:{n:1,f:([x])=>{ const v = R(x); if (v <= 0) throw err('ln needs x > 0'); return [Math.log(v)]; }},
+  log:{n:1,f:([x])=>{ const v = R(x); if (v <= 0) throw err('log needs x > 0'); return [Math.log10(v)]; }},
+  exp:{n:1,f:real1(Math.exp)},
+  sin:{n:1,f:trig(Math.sin)}, cos:{n:1,f:trig(Math.cos)},
+  tan:{n:1,f:([x])=>{
+    const r = toRad(R(x));
+    if (S.angle === 'deg' && Math.abs(Math.cos(r)) < 1e-15) throw err('tan undefined');
+    return [fin(Math.tan(r))];
+  }},
+  asin:{n:1,f:([x])=>{ const v=R(x); if (Math.abs(v)>1) throw err('asin needs |x| ≤ 1'); return [fromRad(Math.asin(v))]; }},
+  acos:{n:1,f:([x])=>{ const v=R(x); if (Math.abs(v)>1) throw err('acos needs |x| ≤ 1'); return [fromRad(Math.acos(v))]; }},
+  atan:{n:1,f:([x])=>[fromRad(Math.atan(R(x)))]},
+  sinh:{n:1,f:real1(Math.sinh)}, cosh:{n:1,f:real1(Math.cosh)}, tanh:{n:1,f:real1(Math.tanh)},
+  asinh:{n:1,f:real1(Math.asinh)},
+  acosh:{n:1,f:([x])=>{ const v=R(x); if (v<1) throw err('acosh needs x ≥ 1'); return [Math.acosh(v)]; }},
+  atanh:{n:1,f:([x])=>{ const v=R(x); if (Math.abs(v)>=1) throw err('atanh needs |x| < 1'); return [Math.atanh(v)]; }},
+  pi:{n:0,f:()=>[Math.PI]}, econst:{n:0,f:()=>[Math.E]},
+  abs:{n:1,f:([x])=>isI(x)?[norm(x<0n?-x:x)]:[Math.abs(x)]},
+  floor:{n:1,f:rnd(Math.floor)}, ceil:{n:1,f:rnd(Math.ceil)},
+  round:{n:1,f:rnd(x=>Math.sign(x)*Math.round(Math.abs(x)))},
+  mod:{n:2,f:([x,y])=>{
+    x = I(x); y = I(y); if (y === 0n) throw err('division by zero');
+    let r = x % y; if (r !== 0n && (r < 0n) !== (y < 0n)) r += y; return [r];
+  }},
+  minv:{n:2,f:([a,m])=>[modinv(I(a),I(m))]},
+  mpow:{n:3,f:([b,e,m])=>[powmod(I(b),I(e),I(m))]},
+  gcd:{n:2,f:([a,b])=>[gcdb(I(a),I(b))]},
+  lcm:{n:2,f:([a,b])=>{ a=I(a); b=I(b); if(a===0n||b===0n) return [0n]; const g=gcdb(a,b); const r=a*b/g; return [r<0n?-r:r]; }},
+  and:{n:2,f:([x,y])=>[norm(I(x)&I(y))]},
+  or:{n:2,f:([x,y])=>[norm(I(x)|I(y))]},
+  xor:{n:2,f:([x,y])=>[norm(I(x)^I(y))]},
+  not:{n:1,f:([x])=>[norm(~I(x))]},
+  shl:{n:2,f:([x,y])=>{ const s=I(y); if (s<0n||s>100000n) throw err('bad shift count'); return [norm(I(x)<<s)]; }},
+  shr:{n:2,f:([x,y])=>{ const s=I(y); if (s<0n||s>100000n) throw err('bad shift count'); return [norm(I(x)>>s)]; }},
+  rol:{n:2,f:([x,y])=>[rot(x,y,true)]},
+  ror:{n:2,f:([x,y])=>[rot(x,y,false)]},
+  pop:{n:1,f:([x])=>{
+    let v = I(x);
+    if (v < 0n) { if (!S.W) throw err('negative needs a finite word size'); v &= (1n << BigInt(S.W)) - 1n; }
+    return [BigInt(v.toString(2).replace(/0/g,'').length)];
+  }},
+  // raw ops work directly on the state
+  swap:{min:2,run(){ const s=S.stack,n=s.length; [s[n-1],s[n-2]]=[s[n-2],s[n-1]]; mut(); }},
+  drop:{min:1,run(){ S.stack.pop(); mut(); }},
+  rolld:{min:2,run(){ S.stack.unshift(S.stack.pop()); mut(); }},
+  rollu:{min:2,run(){ S.stack.push(S.stack.shift()); mut(); }},
+  clear:{min:0,run(){ if (S.stack.length) { S.stack = []; mut(); } }},
+  pick:{min:1,run(){
+    const n = I(S.stack[S.stack.length-1]);
+    if (n < 1n || n > BigInt(S.stack.length - 1)) throw err('pick: out of range');
+    S.stack.pop(); S.stack.push(S.stack[S.stack.length - Number(n)]); mut();
+  }},
+  dec:{min:0,run(){ S.base=10; mut(); }}, hex:{min:0,run(){ S.base=16; mut(); }},
+  oct:{min:0,run(){ S.base=8; mut(); }}, bin:{min:0,run(){ S.base=2; mut(); }},
+  deg:{min:0,run(){ S.angle='deg'; mut(); }}, rad:{min:0,run(){ S.angle='rad'; mut(); }},
+  word:{min:0,run(){
+    const c=[0,8,16,32,64]; S.W=c[(c.indexOf(S.W)+1)%c.length];
+    if (S.W) S.stack = S.stack.map(v=>isI(v)?wrap(v):v);
+    mut();
+  }},
+  sign:{min:0,run(){ S.signed=!S.signed; if (S.W) S.stack = S.stack.map(v=>isI(v)?wrap(v):v); mut(); }},
+  modmode:{min:0,run(){
+    if (S.mod !== null) { S.mod = null; mut(); return; }
+    need(1);
+    const m = I(S.stack[S.stack.length-1]);
+    if (m < 2n) throw err('modulus must be ≥ 2');
+    S.stack.pop(); S.mod = m; mut();
+  }},
+  digp:{min:0,run(){ S.digits=Math.min(15,S.digits+1); mut(); }},
+  digm:{min:0,run(){ S.digits=Math.max(4,S.digits-1); mut(); }},
+};
+
+function execOp(op) {
+  if (op.run) { need(op.min || 0); op.run(); return; }
+  need(op.n);
+  const st = S.stack, a = op.n ? st.slice(st.length - op.n) : [];
+  const out = op.f(a);
+  if (S.mod !== null && out.some(v => typeof v === 'number')) throw err('modular mode needs integers');
+  st.length -= op.n;
+  for (const v of out) st.push(v);
+  mut();
+}
+
+/* ---------------------------------------------------------- undo & actions */
+function act(fn) {
+  const before = snap(); dirty = false;
+  try { fn(); }
+  finally { if (dirty) { hist.push(before); if (hist.length > 1000) hist.shift(); redo.length = 0; } }
+}
+function doUndo() {
+  if (!hist.length) throw err('nothing to undo');
+  redo.push(snap()); restore(hist.pop());
+}
+function doRedo() {
+  if (!redo.length) throw err('nothing to redo');
+  hist.push(snap()); restore(redo.pop());
+}
+
+/* ----------------------------------------------------------- number entry */
+function parseBuf(b) {
+  let neg = false, s = b;
+  if (s[0] === '-') { neg = true; s = s.slice(1); }
+  if (S.base === 10) {
+    if (/[.e]/.test(s)) {
+      let t = s.replace(/e-?$/, ''); if (t === '' || t === '.') t = '0';
+      const x = Number(t); if (!Number.isFinite(x)) throw err('number out of range');
+      return neg ? -x : x;
+    }
+    const v = BigInt(s); return neg ? -v : v;
+  }
+  let v = 0n; const B = BigInt(S.base);
+  for (const ch of s) v = v * B + BigInt(parseInt(ch, 16));
+  return neg ? -v : v;
+}
+function pushBuf() {
+  if (buf === '' || buf === '-') { buf = ''; return; }
+  const v = parseBuf(buf);
+  if (S.mod !== null && typeof v === 'number') throw err('modular mode needs integers');
+  // typed numbers are kept as typed in modular mode (an exponent must not be reduced); results are reduced
+  S.stack.push(isI(v) && S.mod === null ? norm(v) : v);
+  buf = ''; mut();
+}
+function entryKey(k) {
+  if (/^[0-9A-F]$/.test(k)) {
+    if (parseInt(k, 16) >= S.base) throw err(k + ' is not a digit in base ' + S.base);
+    buf += k; return true;
+  }
+  if (k === '.') {
+    if (S.base !== 10) throw err('no fractions outside DEC');
+    if (buf.includes('.') || buf.includes('e')) return true;
+    if (buf === '' || buf === '-') buf += '0';
+    buf += '.'; return true;
+  }
+  if (k === 'e' && buf !== '' && buf !== '-' && S.base === 10 && !buf.includes('e')) { buf += 'e'; return true; }
+  if (k === '-' && buf.endsWith('e')) { buf += '-'; return true; }
+  if (k === 'n' && buf !== '') {
+    const i = buf.indexOf('e');
+    if (i >= 0) buf = buf.slice(0, i + 1) + (buf[i + 1] === '-' ? buf.slice(i + 2) : '-' + buf.slice(i + 1));
+    else buf = buf[0] === '-' ? buf.slice(1) : '-' + buf;
+    return true;
+  }
+  return false;
+}
+
+/* ------------------------------------------------------------- dispatching */
+function runCode(code) {
+  const id = CODE2ID[code];
+  if (id === 'undo') { doUndo(); return; }
+  act(() => { if (buf) pushBuf(); execOp(OPS[id]); });
+}
+function handle(k) {
+  if (pend) {
+    if (k === 'Escape' || k === 'Backspace') { pend = ''; return; }
+    const c = pend + k;
+    if (CODE2ID[c]) { pend = ''; return runCode(c); }
+    if (hasPrefix(c)) { pend = c; return; }
+    pend = ''; throw err('no code "' + c + '"');
+  }
+  if (k === 'Escape') { buf = ''; return; }
+  if (k === 'Enter') {
+    if (buf) return act(() => pushBuf());
+    return act(() => { need(1); S.stack.push(S.stack[S.stack.length - 1]); mut(); });
+  }
+  if (k === 'Backspace') {
+    if (buf) { buf = buf.slice(0, -1); if (buf === '-') buf = ''; return; }
+    return act(() => { need(1); S.stack.pop(); mut(); });
+  }
+  if (entryKey(k)) return;
+  if (CODE2ID[k]) return runCode(k);
+  if (hasPrefix(k)) { pend = k; return; }
+}
+function ui(fn) {
+  clearMsg();
+  try { fn(); }
+  catch (e) {
+    if (e instanceof CalcError) setMsg(e.message, true);
+    else { console.error(e); setMsg('internal error', true); }
+  }
+  render(); save();
+}
+const press = k => ui(() => handle(k));
+const runUI = c => ui(() => { pend = ''; runCode(c); });
+
+/* ---------------------------------------------------------------- formatting */
+function fmtReal(x) {
+  if (x === 0) return '0';
+  const d = S.digits, ax = Math.abs(x);
+  if (ax >= 1e12 || ax < 1e-6) {
+    let [m, e] = x.toExponential(d - 1).split('e');
+    if (m.includes('.')) m = m.replace(/0+$/, '').replace(/\.$/, '');
+    return m + 'e' + e.replace('+', '');
+  }
+  return Number(x.toPrecision(d)).toString();
+}
+const PFX = {16:'0x', 8:'0o', 2:'0b'};
+function fmtInt(v, base, group) {
+  if (base === 10) return v.toString();
+  let u = v, neg = false;
+  if (v < 0n) { if (S.W) u = v & ((1n << BigInt(S.W)) - 1n); else { u = -v; neg = true; } }
+  let s = u.toString(base).toUpperCase();
+  if (S.W) { if (base === 16) s = s.padStart(S.W / 4, '0'); if (base === 2) s = s.padStart(S.W, '0'); }
+  if (group && (base === 16 || base === 2)) s = s.replace(/\B(?=(?:.{4})+$)/g, ' ');
+  return (neg ? '-' : '') + s;
+}
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+function fmtVal(v) {
+  if (isI(v)) {
+    let s = fmtInt(v, S.base, true), sg = '';
+    if (s[0] === '-') { sg = '-'; s = s.slice(1); }
+    return sg + (S.base !== 10 ? '<small>' + PFX[S.base] + '</small>' : '') + esc(s);
+  }
+  return esc(fmtReal(v)) + (S.base !== 10 ? ' <small>(dec)</small>' : '');
+}
+function fullText(v) {
+  if (isI(v)) return S.base === 10 ? v.toString() : (v < 0n && !S.W ? '-' : '') + PFX[S.base] + fmtInt(v < 0n && !S.W ? -v : v, S.base, false);
+  return String(v);
+}
+const BASENAME = {10:'DEC', 16:'HEX', 8:'OCT', 2:'BIN'};
+
+/* ----------------------------------------------------------------- messages */
+const $ = id => document.getElementById(id);
+function setMsg(t, isErr) {
+  const m = $('msg'); m.textContent = t; m.className = isErr ? 'err' : '';
+  clearTimeout(msgTimer); msgTimer = setTimeout(() => { m.textContent = ''; }, 2600);
+}
+function clearMsg() { clearTimeout(msgTimer); $('msg').textContent = ''; }
+
+/* ------------------------------------------------------------------ render */
+const dyn = [];
+function render() {
+  // status
+  $('stl').textContent = [S.angle.toUpperCase(), BASENAME[S.base] + ' ' + (S.W ? S.W + (S.signed ? 's' : 'u') : '∞'),
+    S.mod !== null ? 'mod ' + S.mod : '', 'n=' + S.stack.length].filter(Boolean).join(' · ');
+  // stack
+  const n = S.stack.length, LIM = 2000, from = Math.max(0, n - LIM);
+  let h = from > 0 ? '<div class="more">… ' + from + ' older items (#' + (n - from + 1) + '…#' + n + ')</div>' : '';
+  if (!n) h = '<div class="empty">stack empty</div>';
+  for (let i = from; i < n; i++)
+    h += '<div class="row" data-i="' + i + '"><span class="lab">#' + (n - i) + '</span><span class="val">' + fmtVal(S.stack[i]) + '</span></div>';
+  $('stackin').innerHTML = h;
+  const st = $('stack'); st.scrollTop = st.scrollHeight;
+  // all-bases line
+  const top = S.stack[n - 1];
+  $('bases').innerHTML = isI(top)
+    ? [[10,'DEC'],[16,'HEX'],[8,'OCT'],[2,'BIN']].map(([b, nm]) => nm + ' <b>' + esc(fmtInt(top, b, true)) + '</b>').join('   ')
+    : '';
+  // entry
+  $('entry').innerHTML = '<span class="pr">&gt;</span> ' + esc(buf) + '<span class="caret">▌</span>' +
+    (pend ? ' <span class="pend">' + esc(pend) + '…</span>' : '');
+  $('hint').textContent = pend ? hintFor(pend) : '';
+  // pad
+  for (const d of dyn) d();
+  const wide = matchMedia('(min-width:760px) and (pointer:fine)').matches;
+  const show = padOverride === null ? !wide : padOverride;
+  $('app').classList.toggle('nopad', !show);
+}
+function hintFor(p) {
+  const m = new Map();
+  for (const d of DEFS) if (d[0].length > p.length && d[0].startsWith(p)) {
+    const ch = d[0][p.length]; m.set(ch, d[0].length === p.length + 1 ? d[2] : '…');
+  }
+  return [...m].map(([k, v]) => k + '=' + v).join('   ');
+}
+
+/* ------------------------------------------------------------------- keypad */
+const vib = () => { try { navigator.vibrate && navigator.vibrate(6); } catch (e) {} };
+function mk(label, cls, fn, parent) {
+  const b = document.createElement('button');
+  b.className = 'k ' + (cls || ''); b.textContent = label; b.tabIndex = -1;
+  b.addEventListener('mousedown', e => e.preventDefault());
+  b.addEventListener('click', () => { vib(); fn(); });
+  parent.appendChild(b); return b;
+}
+const TABS = {
+  TRIG:[['sin','s'],['cos','c'],['tan','t'],['π','kp'],['e','ke'],['asin','as'],['acos','ac'],['atan','at'],['sinh','hs'],['cosh','hc'],['tanh','ht'],['asinh','ahs'],['acosh','ahc'],['atanh','aht']],
+  LOG:[['√','q'],['x²','w'],['1/x','r'],['ln','l'],['log','g'],['eˣ','e'],['n!','!'],['abs','ma'],['floor','mf'],['ceil','mc'],['round','mr']],
+  BASE:[['DEC','bd'],['HEX','bx'],['OCT','bo'],['BIN','bb'],['word','jw'],['sign','js']],
+  BIT:[['AND','&'],['OR','|'],['XOR','ox'],['NOT','on'],['SHL','ol'],['SHR','or'],['ROL','ou'],['ROR','od'],['POP','oc']],
+  MOD:[['mod','mm'],['inv','mi'],['pow','mp'],['gcd','mg'],['lcm','ml'],['modulus','jm']],
+  STACK:[['R↓','zr'],['R↑','zu'],['pick','zp'],['clear','zc'],['drop','d'],['swap','x']],
+  MODE:[['DEG','jd'],['RAD','jr'],['dig−','j-'],['dig+','j+']],
+};
+function buildPad() {
+  const tabs = $('tabs'), panel = $('panel');
+  const tbtn = {};
+  for (const name of Object.keys(TABS)) {
+    const b = document.createElement('button'); b.className = 'tab'; b.textContent = name; b.tabIndex = -1;
+    b.addEventListener('mousedown', e => e.preventDefault());
+    b.addEventListener('click', () => { vib(); tab = tab === name ? '' : name; buildPanel(); render(); save(); });
+    tabs.appendChild(b); tbtn[name] = b;
+  }
+  dyn.push(() => { for (const n in tbtn) tbtn[n].classList.toggle('sel', n === tab); });
+  const pdyn = [];
+  function buildPanel() {
+    panel.innerHTML = ''; pdyn.length = 0;
+    for (const [l, c] of (TABS[tab] || [])) {
+      const b = mk(l, 'fn', () => runUI(c), panel);
+      pdyn.push(() => {
+        let on = false, lab = l;
+        switch (c) {
+          case 'bd': on = S.base === 10; break; case 'bx': on = S.base === 16; break;
+          case 'bo': on = S.base === 8; break;  case 'bb': on = S.base === 2; break;
+          case 'jd': on = S.angle === 'deg'; break; case 'jr': on = S.angle === 'rad'; break;
+          case 'jw': lab = 'word ' + (S.W || '∞'); break;
+          case 'js': lab = S.signed ? 'signed' : 'unsigned'; break;
+          case 'jm': lab = S.mod !== null ? 'mod ' + S.mod + ' ✕' : 'modulus'; on = S.mod !== null; break;
+          case 'j-': lab = 'dig− ' + S.digits; break;
+        }
+        b.classList.toggle('on', on); if (b.textContent !== lab) b.textContent = lab;
+      });
+    }
+  }
+  dyn.push(() => pdyn.forEach(f => f()));
+  buildPanel();
+  // hex row
+  const hexrow = $('hexrow');
+  for (const d of 'ABCDEF') mk(d, '', () => press(d), hexrow);
+  dyn.push(() => { hexrow.style.display = S.base === 16 ? 'grid' : 'none'; });
+  // main block
+  const main = $('main');
+  const spec = [
+    ['7','7'],['8','8'],['9','9'],['÷','/','op'],['⌫','Backspace','op'],['undo','u','op fn'],
+    ['4','4'],['5','5'],['6','6'],['×','*','op'],['^','^','op'],['swap','x','op fn'],
+    ['1','1'],['2','2'],['3','3'],['−','-','op'],['%','%','op'],['drop','d','op fn'],
+    ['0','0'],['.','.'],['±','n','op'],['+','+','op'],['EEX','e','fn'],['R↓','zr','op fn'],
+  ];
+  for (const [l, k, cls] of spec) {
+    const isCode = k === 'zr' || k === 'u' || k === 'x' || k === 'd';
+    const b = mk(l, cls || '', () => (isCode ? runUI(k) : press(k)), main);
+    dyn.push(() => {
+      let dis = false;
+      if (/^[0-9]$/.test(k)) dis = parseInt(k, 16) >= S.base;
+      if (k === '.') dis = S.base !== 10 || buf.includes('.') || buf.includes('e');
+      if (k === 'e') dis = !(buf !== '' && buf !== '-' && S.base === 10 && !buf.includes('e'));
+      b.disabled = dis;
+    });
+  }
+  mk('ENTER', 'enter', () => press('Enter'), main);
+}
+
+/* -------------------------------------------------------------------- help */
+function buildHelp() {
+  const groups = {};
+  for (const d of DEFS) (groups[d[3]] = groups[d[3]] || []).push(d);
+  let h = '<h2>RPN calculator: help</h2>' +
+    '<p>Type a number, then <code>Enter</code>. Operators and codes act at once (an unfinished number is entered first). ' +
+    '<code>Enter</code> on an empty entry duplicates #1; <code>Backspace</code> on an empty entry drops #1; <code>Esc</code> cancels. ' +
+    '<code>n</code> negates (or flips the sign of the number being typed). <code>e</code> inside a number starts the exponent; after <code>e</code>, <code>-</code> is the exponent sign. ' +
+    'In HEX use <b>uppercase</b> <code>A–F</code> as digits. Ctrl+Z undo, Ctrl+Y redo, Ctrl+C copies #1, Ctrl+V pastes (0x…, 0b…, 0o…, decimal). Click a row to copy it.</p>' +
+    '<p>Codes are prefix-free: a key that begins a longer code waits (the hint shows the next keys); a code runs as soon as it is complete.</p>';
+  for (const g in groups) {
+    h += '<h3>' + g + '</h3><div class="g">' + groups[g].map(d => '<div><code>' + esc(d[0]) + '</code> ' + esc(d[2]) + '</div>').join('') + '</div>';
+  }
+  h += '<h3>Notes</h3><p>Integers are exact and any size; numbers typed with “.” or “e” are decimals (doubles). Modular mode: <code>7 jm</code> turns on arithmetic mod 7, <code>jm</code> again turns it off. Word size <code>jw</code> wraps integer results (8/16/32/64 bits). Close help with <code>?</code> or <code>Esc</code>.</p>';
+  $('helpbox').innerHTML = h;
+}
+function toggleHelp() { helpOpen = !helpOpen; $('help').classList.toggle('open', helpOpen); }
+
+/* ----------------------------------------------------------- persistence */
+const ser = v => isI(v) ? 'i' + v.toString() : 'r' + String(v);
+const de = s => s[0] === 'i' ? BigInt(s.slice(1)) : Number(s.slice(1));
+const serSnap = s => ({stack:s.stack.map(ser), base:s.base, angle:s.angle, W:s.W, signed:s.signed, mod:s.mod === null ? null : s.mod.toString(), digits:s.digits});
+const deSnap = o => ({stack:o.stack.map(de), base:o.base, angle:o.angle, W:o.W, signed:o.signed, mod:o.mod === null ? null : BigInt(o.mod), digits:o.digits});
+function save() {
+  try {
+    localStorage.setItem(KEY, JSON.stringify({v:1, cur:serSnap(snap()), tab, padOverride,
+      hist: S.stack.length <= 1000 ? hist.slice(-30).map(serSnap) : []}));
+  } catch (e) {}
+}
+function load() {
+  try {
+    const o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (!o || o.v !== 1) return;
+    restore(deSnap(o.cur)); hist = o.hist.map(deSnap); tab = o.tab; padOverride = o.padOverride;
+  } catch (e) { console.warn('could not restore state', e); }
+}
+
+/* ---------------------------------------------------------------- clipboard */
+function parseText(t) {
+  t = t.trim().replace(/[\s_]/g, '');
+  let m = /^([+-]?)0([xbo])([0-9a-f]+)$/i.exec(t);
+  if (m) { const v = BigInt('0' + m[2].toLowerCase() + m[3]); return m[1] === '-' ? -v : v; }
+  if (/^[+-]?\d+$/.test(t)) return BigInt(t);
+  const x = Number(t); if (t !== '' && Number.isFinite(x)) return x;
+  throw err('cannot parse "' + t.slice(0, 20) + '"');
+}
+function pasteText(t) {
+  const v = parseText(t);
+  if (isI(v)) { const neg = v < 0n; buf = (neg ? '-' : '') + (neg ? -v : v).toString(S.base).toUpperCase(); }
+  else {
+    if (S.base !== 10) throw err('no fractions outside DEC');
+    buf = String(v).replace('e+', 'e');
+  }
+}
+
+/* --------------------------------------------------------------- app wiring */
+function installable() {
+  try {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 512;
+    const c = cv.getContext('2d');
+    c.fillStyle = '#0f1419'; c.fillRect(0, 0, 512, 512);
+    c.fillStyle = '#1f6f4a'; c.beginPath(); c.arc(256, 256, 210, 0, 7); c.fill();
+    c.fillStyle = '#e8fff3'; c.font = 'bold 150px ui-monospace,Menlo,Consolas,monospace';
+    c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('RPN', 256, 268);
+    const url = cv.toDataURL('image/png');
+    $('touchicon').href = url; $('favicon').href = url;
+    if (/^https?:$/.test(location.protocol)) {
+      const start = location.origin + location.pathname;
+      const man = {name:'RPN Calculator', short_name:'RPN', start_url:start, scope:start.replace(/[^/]*$/, ''), display:'standalone',
+        background_color:'#0f1419', theme_color:'#0f1419', icons:[{src:url, sizes:'512x512', type:'image/png', purpose:'any'}]};
+      const l = document.createElement('link'); l.rel = 'manifest';
+      l.href = URL.createObjectURL(new Blob([JSON.stringify(man)], {type:'application/manifest+json'}));
+      document.head.appendChild(l);
+    }
+  } catch (e) {}
+}
+
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey) {
+    const k = e.key.toLowerCase();
+    if (k === 'z' && !e.shiftKey) { e.preventDefault(); ui(doUndo); }
+    else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); ui(doRedo); }
+    return;
+  }
+  if (e.altKey) return;
+  let k = e.key;
+  if (k === '?') { e.preventDefault(); toggleHelp(); return; }
+  if (helpOpen) { if (k === 'Escape') toggleHelp(); return; }
+  if (k === 'Delete') k = 'Backspace';
+  if (k.length > 1 && k !== 'Enter' && k !== 'Backspace' && k !== 'Escape') return;
+  if (/^[A-Z]$/.test(k) && !(S.base === 16 && /^[A-F]$/.test(k))) k = k.toLowerCase();
+  e.preventDefault(); press(k);
+});
+addEventListener('copy', e => {
+  if (String(getSelection())) return;
+  const v = S.stack[S.stack.length - 1]; if (v === undefined) return;
+  e.clipboardData.setData('text/plain', fullText(v)); e.preventDefault(); setMsg('copied #1');
+});
+addEventListener('paste', e => { e.preventDefault(); ui(() => pasteText(e.clipboardData.getData('text'))); });
+$('stackin').addEventListener('click', e => {
+  const r = e.target.closest('.row'); if (!r) return;
+  const v = S.stack[+r.dataset.i];
+  const t = fullText(v);
+  (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => setMsg('copied ' + r.firstChild.textContent), () => setMsg(t));
+});
+$('kbtn').addEventListener('click', () => { const was = !$('app').classList.contains('nopad'); padOverride = !was; render(); save(); });
+$('hbtn').addEventListener('click', toggleHelp);
+$('help').addEventListener('click', e => { if (e.target === $('help')) toggleHelp(); });
+matchMedia('(min-width:760px) and (pointer:fine)').addEventListener('change', render);
+
+load(); buildPad(); buildHelp(); installable(); render();
+})();
+</script>
+</body>
+</html>
