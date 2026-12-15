@@ -24,7 +24,7 @@
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:var(--mono);
   overscroll-behavior:none;-webkit-text-size-adjust:100%}
-#app{height:100vh;height:100dvh;display:grid;grid-template-rows:auto 1fr auto auto auto;
+#app{height:100vh;height:100dvh;display:grid;grid-template-rows:auto minmax(8.6rem,1fr) auto auto auto;
   grid-template-columns:minmax(0,1fr);max-width:900px;margin:0 auto;
   padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 #status{display:flex;gap:.6rem;align-items:center;padding:.35rem .6rem;border-bottom:1px solid var(--line);font-size:.8rem;color:var(--dim);white-space:nowrap}
@@ -44,33 +44,33 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:
 .more{color:var(--dim);text-align:center;font-size:.8rem}
 #bases{padding:.15rem .6rem;font-size:.72rem;color:var(--dim);min-height:1.4em;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;border-top:1px solid var(--line)}
 #bases b{color:var(--fg);font-weight:normal}
-#entry{padding:.4rem .6rem;font-size:1.3rem;border-top:1px solid var(--line);min-height:2.6em}
+#entry{padding:.25rem .6rem;font-size:1.3rem;border-top:1px solid var(--line);min-height:1.9em}
 #entry .pr{color:var(--dim)}
 .caret{color:var(--acc);animation:bl 1s steps(1) infinite}
 @keyframes bl{50%{opacity:0}}
 .pend{color:#e6b450}
-#hint{font-size:.75rem;color:#e6b450;min-height:1.1em;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-#pad{padding:.3rem .4rem .4rem;user-select:none;-webkit-user-select:none;touch-action:manipulation;border-top:1px solid var(--line)}
+#hint:empty{display:none}
+#pad{padding:.25rem .4rem .3rem;user-select:none;-webkit-user-select:none;touch-action:manipulation;border-top:1px solid var(--line)}
 #app.nopad #pad{display:none}
 #tabs{display:flex;gap:.25rem;overflow-x:auto;margin-bottom:.25rem;scrollbar-width:none}
 #tabs::-webkit-scrollbar{display:none}
-.tab{flex:1 0 auto;border:0;border-radius:6px;background:var(--btn);color:var(--dim);font:inherit;font-size:.75rem;padding:.35rem .6rem;cursor:pointer}
+.tab{flex:1 0 auto;border:0;border-radius:6px;background:var(--btn);color:var(--dim);font:inherit;font-size:.75rem;padding:.25rem .5rem;cursor:pointer}
 .tab.sel{background:var(--op);color:var(--fg)}
 #panel{display:grid;grid-template-columns:repeat(5,1fr);gap:.25rem;margin-bottom:.25rem}
 #panel:empty{display:none}
 #srow{display:grid;grid-template-columns:repeat(6,1fr);gap:.25rem;margin-bottom:.35rem}
 #hexrow{display:none;grid-template-columns:repeat(6,1fr);gap:.25rem;margin-bottom:.25rem}
 #main{display:grid;grid-template-columns:repeat(12,1fr);gap:.3rem}
-#main .k{grid-column:span 3;min-height:clamp(54px,8.6vh,68px);font-size:1.9rem}
-#main .k.bs{grid-column:span 4;font-size:1.5rem}
+#main .k{grid-column:span 3;min-height:clamp(38px,6.4dvh,58px);font-size:1.7rem}
+#main .k.bs{grid-column:span 4;font-size:1.3rem}
 .k{border:0;border-radius:8px;background:var(--btn);color:var(--fg);font:inherit;font-size:1.1rem;
-  min-height:clamp(38px,5.6vh,54px);padding:0 .1rem;cursor:pointer;touch-action:manipulation;
+  min-height:34px;padding:0 .1rem;cursor:pointer;touch-action:manipulation;
   -webkit-tap-highlight-color:transparent}
 .k:active{background:var(--btn2);transform:scale(.97)}
 .k.op{background:var(--op)}
-.k.fn{font-size:.9rem;min-height:clamp(34px,4.8vh,44px)}
+.k.fn{font-size:.9rem;min-height:clamp(30px,4.2dvh,40px)}
 .k.on{outline:2px solid var(--acc);outline-offset:-2px}
-#main .k.enter{background:var(--enter);grid-column:span 8;font-weight:bold;letter-spacing:.1em;font-size:1.4rem}
+#main .k.enter{background:var(--enter);grid-column:span 8;font-weight:bold;letter-spacing:.1em;font-size:1.2rem}
 .k:disabled{opacity:.28;pointer-events:none}
 #help{position:fixed;inset:0;background:rgba(0,0,0,.82);overflow:auto;padding:1rem;z-index:5;display:none}
 #help.open{display:block}
@@ -148,7 +148,7 @@ for (const a of DEFS) for (const b of DEFS)
 
 /* ----------------------------------------------------------------- state */
 const S = {stack:[], base:10, angle:'deg', W:0, signed:true, mod:null, digits:12};
-let buf = '', pend = '', hist = [], redo = [], dirty = false, tab = 'MATH', padOverride = null, helpOpen = false, msgTimer = 0;
+let buf = '', pend = '', hist = [], redo = [], dirty = false, tab = '', padOverride = null, helpOpen = false, msgTimer = 0;
 const KEY = 'rpn.v1';
 const isI = v => typeof v === 'bigint';
 const snap = () => ({stack:S.stack.slice(), base:S.base, angle:S.angle, W:S.W, signed:S.signed, mod:S.mod, digits:S.digits});
@@ -491,13 +491,13 @@ function render() {
   const st = $('stack'); st.scrollTop = st.scrollHeight;
   // all-bases line
   const top = S.stack[n - 1];
-  $('bases').innerHTML = isI(top)
+  $('bases').innerHTML = pend ? '<span class="pend">' + esc(hintFor(pend)) + '</span>' : isI(top)
     ? [[10,'DEC'],[16,'HEX'],[8,'OCT'],[2,'BIN']].map(([b, nm]) => nm + ' <b>' + esc(fmtInt(top, b, true)) + '</b>').join('   ')
     : '';
   // entry
   $('entry').innerHTML = '<span class="pr">&gt;</span> ' + esc(buf) + '<span class="caret">▌</span>' +
     (pend ? ' <span class="pend">' + esc(pend) + '…</span>' : '');
-  $('hint').textContent = pend ? hintFor(pend) : '';
+  $('hint').textContent = '';
   // pad
   for (const d of dyn) d();
   const wide = matchMedia('(min-width:760px) and (pointer:fine)').matches;
@@ -622,7 +622,7 @@ function save() {
 function load() {
   try {
     const o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (!o || o.v !== 1) return;
-    restore(deSnap(o.cur)); hist = o.hist.map(deSnap); tab = (o.tab in TABS || o.tab === '') ? o.tab : 'MATH'; padOverride = o.padOverride;
+    restore(deSnap(o.cur)); hist = o.hist.map(deSnap); padOverride = o.padOverride;
   } catch (e) { console.warn('could not restore state', e); }
 }
 
