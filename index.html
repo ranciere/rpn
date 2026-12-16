@@ -620,14 +620,15 @@ const serSnap = s => ({stack:s.stack.map(ser), base:s.base, angle:s.angle, W:s.W
 const deSnap = o => ({stack:o.stack.map(de), base:o.base, angle:o.angle, W:o.W, signed:o.signed, mod:o.mod === null ? null : BigInt(o.mod), digits:o.digits});
 function save() {
   try {
-    localStorage.setItem(KEY, JSON.stringify({v:1, cur:serSnap(snap()), tab, padOverride,
+    localStorage.setItem(KEY, JSON.stringify({v:1, cur:serSnap(snap()), buf, padOverride,
       hist: S.stack.length <= 1000 ? hist.slice(-30).map(serSnap) : []}));
-  } catch (e) {}
+  } catch (e) { if (!saveWarned) { saveWarned = true; setMsg('cannot save: browser storage is blocked', true); } }
 }
+let saveWarned = false;
 function load() {
   try {
     const o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (!o || o.v !== 1) return;
-    restore(deSnap(o.cur)); hist = o.hist.map(deSnap); padOverride = o.padOverride;
+    restore(deSnap(o.cur)); hist = o.hist.map(deSnap); padOverride = o.padOverride; buf = typeof o.buf === 'string' ? o.buf : '';
   } catch (e) { console.warn('could not restore state', e); }
 }
 
@@ -714,6 +715,10 @@ $('help').addEventListener('click', e => { if (e.target === $('help')) toggleHel
 matchMedia('(min-width:760px) and (pointer:fine)').addEventListener('change', render);
 
 load(); buildPad(); buildHelp(); installable(); render();
+// ask the browser to keep the saved data (not evict it when space runs low); also save when the page is hidden
+try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+addEventListener('pagehide', save);
+document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 })();
 </script>
 </body>
