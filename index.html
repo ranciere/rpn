@@ -9,8 +9,9 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RPN">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="icon" id="favicon" href="data:,">
-<link rel="apple-touch-icon" id="touchicon" href="data:,">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" id="favicon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" id="touchicon" href="apple-touch-icon.png">
 <style>
 :root{
   --bg:#0f1419;--fg:#d7e0e8;--dim:#6b7a88;--acc:#39d98a;--err:#ff7b7b;
@@ -689,9 +690,10 @@ function installable() {
       c.fillStyle = fg; c.font = 'bold 80px ' + mono;
       c.textAlign = 'right'; c.fillText(val, x + w - 28, y + h / 2 + 5);
     });
+    if (/^https?:$/.test(location.protocol)) return;   // served over http(s): the static icon files and manifest are used
     const url = cv.toDataURL('image/png');
     $('touchicon').href = url; $('favicon').href = url;
-    if (/^https?:$/.test(location.protocol)) {
+    if (false) {
       const start = location.origin + location.pathname;
       const man = {name:'RPN Calculator', short_name:'RPN', start_url:start, scope:start.replace(/[^/]*$/, ''), display:'standalone',
         background_color:'#0f1419', theme_color:'#0f1419', icons:[{src:url, sizes:'512x512', type:'image/png', purpose:'any'}]};
