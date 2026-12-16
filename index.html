@@ -24,7 +24,7 @@
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:var(--mono);
   overscroll-behavior:none;-webkit-text-size-adjust:100%}
-#app{height:100vh;height:100dvh;display:grid;grid-template-rows:auto minmax(8.6rem,1fr) auto auto auto;
+#app{height:100vh;height:var(--ah,100dvh);display:grid;grid-template-rows:auto minmax(8.6rem,1fr) auto auto auto;
   grid-template-columns:minmax(0,1fr);max-width:900px;margin:0 auto;
   padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 #status{display:flex;gap:.6rem;align-items:center;padding:.35rem .6rem;border-bottom:1px solid var(--line);font-size:.8rem;color:var(--dim);white-space:nowrap}
@@ -61,18 +61,18 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:
 #srow{display:grid;grid-template-columns:repeat(5,1fr);gap:.25rem;margin-bottom:.35rem}
 #hexrow{display:none;grid-template-columns:repeat(6,1fr);gap:.25rem;margin-bottom:.25rem}
 #main{display:grid;grid-template-columns:repeat(12,1fr);gap:.3rem}
-#main .k{grid-column:span 3;min-height:clamp(38px,6.4dvh,58px);font-size:1.7rem}
+#main .k{grid-column:span 3;min-height:clamp(38px,calc(var(--ah,100vh)*.064),58px);font-size:1.7rem}
 #main .k.bs{grid-column:span 4;font-size:1.3rem}
 .k{border:0;border-radius:8px;background:var(--btn);color:var(--fg);font:inherit;font-size:1.1rem;
   min-height:34px;padding:0 .1rem;cursor:pointer;touch-action:manipulation;
   -webkit-tap-highlight-color:transparent}
 .k:active{background:var(--btn2);transform:scale(.97)}
 .k.op{background:var(--op)}
-.k.fn{font-size:.9rem;min-height:clamp(30px,4.2dvh,40px)}
+.k.fn{font-size:.9rem;min-height:clamp(30px,calc(var(--ah,100vh)*.042),40px)}
 .k.on{outline:2px solid var(--acc);outline-offset:-2px}
 #main .k.enter{background:var(--enter);grid-column:span 8;font-weight:bold;letter-spacing:.1em;font-size:1.2rem}
 .k:disabled{opacity:.28;pointer-events:none}
-#help{position:fixed;inset:0;background:rgba(0,0,0,.82);overflow:auto;padding:1rem;z-index:5;display:none}
+#help{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.82);overflow:auto;padding:1rem;z-index:5;display:none}
 #help.open{display:block}
 #helpbox{max-width:760px;margin:0 auto;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:1rem 1.2rem;font-size:.85rem;line-height:1.5}
 #helpbox h2{margin:.2rem 0 .6rem;font-size:1.1rem;color:var(--acc)}
@@ -496,7 +496,12 @@ function clearMsg() { clearTimeout(msgTimer); $('msg').textContent = ''; }
 
 /* ------------------------------------------------------------------ render */
 const dyn = [];
+function fitHeight() {
+  const h = (window.visualViewport && window.visualViewport.height) || innerHeight;
+  document.documentElement.style.setProperty('--ah', Math.round(h) + 'px');
+}
 function render() {
+  fitHeight();
   // status
   $('stl').textContent = [S.angle.toUpperCase(), BASENAME[S.base] + ' ' + (S.W ? S.W + (S.signed ? 's' : 'u') : '∞'),
     S.mod !== null ? 'mod ' + S.mod : '', 'n=' + S.stack.length].filter(Boolean).join(' · ');
@@ -729,6 +734,8 @@ $('kbtn').addEventListener('click', () => { const was = !$('app').classList.cont
 $('hbtn').addEventListener('click', toggleHelp);
 $('help').addEventListener('click', e => { if (e.target === $('help')) toggleHelp(); });
 addEventListener('resize', render);
+addEventListener('orientationchange', () => setTimeout(render, 200));
+if (window.visualViewport) window.visualViewport.addEventListener('resize', render);
 
 load(); buildPad(); buildHelp(); installable(); render();
 // ask the browser to keep the saved data (not evict it when space runs low); also save when the page is hidden
