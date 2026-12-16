@@ -98,6 +98,20 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:
 <div id="help"><div id="helpbox"></div></div>
 
 <script>
+addEventListener('error', e => {
+  const m = document.createElement('div');
+  m.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:9;background:#7a1f1f;color:#fff;font:12px monospace;padding:6px 10px';
+  m.textContent = 'Error: ' + (e.message || 'script failed') + ' (line ' + e.lineno + ')';
+  document.body.appendChild(m);
+});
+setTimeout(() => { if (!window.__rpnReady) {
+  const m = document.createElement('p');
+  m.style.cssText = 'padding:1rem;color:#c33;font-family:monospace';
+  m.textContent = 'The calculator could not start. This browser may be too old (it needs BigInt support: Chrome 67+, Safari 14+, Firefox 68+). Please update the browser.';
+  document.body.prepend(m);
+} }, 800);
+</script>
+<script>
 (()=>{
 'use strict';
 
@@ -505,8 +519,10 @@ function render() {
   $('hint').textContent = '';
   // pad
   for (const d of dyn) d();
-  const wide = matchMedia('(min-width:760px) and (pointer:fine)').matches;
-  const show = padOverride === null ? !wide : padOverride;
+  // first start: show the keypad on anything with a touch screen; hide it only on a wide, mouse-only screen
+  const hasTouch = (navigator.maxTouchPoints || 0) > 0 || matchMedia('(any-pointer:coarse)').matches;
+  const wideMouse = innerWidth >= 760 && !hasTouch;
+  const show = padOverride === null ? !wideMouse : padOverride;
   $('app').classList.toggle('nopad', !show);
 }
 function hintFor(p) {
@@ -712,12 +728,13 @@ $('stackin').addEventListener('click', e => {
 $('kbtn').addEventListener('click', () => { const was = !$('app').classList.contains('nopad'); padOverride = !was; render(); save(); });
 $('hbtn').addEventListener('click', toggleHelp);
 $('help').addEventListener('click', e => { if (e.target === $('help')) toggleHelp(); });
-matchMedia('(min-width:760px) and (pointer:fine)').addEventListener('change', render);
+addEventListener('resize', render);
 
 load(); buildPad(); buildHelp(); installable(); render();
 // ask the browser to keep the saved data (not evict it when space runs low); also save when the page is hidden
 try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
 addEventListener('pagehide', save);
+window.__rpnReady = true;
 document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 })();
 </script>
