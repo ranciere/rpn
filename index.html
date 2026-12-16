@@ -399,6 +399,11 @@ function runCode(code) {
   act(() => { if (buf) pushBuf(); execOp(OPS[id]); });
 }
 function handle(k) {
+  if (k === ' ') {            // space = enter the typed number (does nothing on an empty entry)
+    if (pend) { pend = ''; return; }
+    if (buf) return act(() => pushBuf());
+    return;
+  }
   if (pend) {
     if (k === 'Escape' || k === 'Backspace') { pend = ''; return; }
     const c = pend + k;
@@ -596,7 +601,7 @@ function buildHelp() {
   for (const d of DEFS) (groups[d[3]] = groups[d[3]] || []).push(d);
   let h = '<h2>RPN calculator: help</h2>' +
     '<p>Type a number, then <code>Enter</code>. Operators and codes act at once (an unfinished number is entered first). ' +
-    '<code>Enter</code> on an empty entry duplicates #1; <code>Backspace</code> on an empty entry drops #1; <code>Esc</code> cancels. ' +
+    '<code>Space</code> also enters the number (so <code>5 6 +</code> works), but does nothing on an empty entry. <code>Enter</code> on an empty entry duplicates #1; <code>Backspace</code> on an empty entry drops #1; <code>Esc</code> cancels. ' +
     '<code>n</code> negates (or flips the sign of the number being typed). <code>e</code> inside a number starts the exponent; after <code>e</code>, <code>-</code> is the exponent sign. ' +
     'In HEX use <b>uppercase</b> <code>A–F</code> as digits. Ctrl+Z undo, Ctrl+Y redo, Ctrl+C copies #1, Ctrl+V pastes (0x…, 0b…, 0o…, decimal). Click a row to copy it.</p>' +
     '<p>Codes are prefix-free: a key that begins a longer code waits (the hint shows the next keys); a code runs as soon as it is complete.</p>';
