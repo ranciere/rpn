@@ -58,7 +58,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:
 .tab.sel{background:var(--op);color:var(--fg)}
 #panel{display:grid;grid-template-columns:repeat(5,1fr);gap:.25rem;margin-bottom:.25rem}
 #panel:empty{display:none}
-#srow{display:grid;grid-template-columns:repeat(6,1fr);gap:.25rem;margin-bottom:.35rem}
+#srow{display:grid;grid-template-columns:repeat(5,1fr);gap:.25rem;margin-bottom:.35rem}
 #hexrow{display:none;grid-template-columns:repeat(6,1fr);gap:.25rem;margin-bottom:.25rem}
 #main{display:grid;grid-template-columns:repeat(12,1fr);gap:.3rem}
 #main .k{grid-column:span 3;min-height:clamp(38px,6.4dvh,58px);font-size:1.7rem}
@@ -573,7 +573,7 @@ function buildPad() {
   dyn.push(() => { hexrow.style.display = S.base === 16 ? 'grid' : 'none'; });
   // stack row (just above the digits)
   const srow = $('srow');
-  for (const [l, c] of [['swap','x'],['drop','d'],['R↓','zr'],['R↑','zu'],['undo','u'],['clear','zc']]) mk(l, 'fn op', () => runUI(c), srow);
+  for (const [l, c] of [['swap','x'],['clear','zc'],['R↓','zr'],['R↑','zu'],['undo','u']]) mk(l, 'fn op', () => runUI(c), srow);
   // main block: digits and basic operators
   const main = $('main');
   const spec = [
